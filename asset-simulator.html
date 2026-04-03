@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>純資産シミュレーター 2026 v2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 16px; }
+  .header { margin-bottom: 20px; }
+  .header .label { font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+  .header h1 { font-size: 20px; font-weight: 700; color: #f1f5f9; }
+  .header .sub { font-size: 12px; color: #64748b; margin-top: 4px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .stat-card { background: #1e293b; border-radius: 10px; padding: 12px; }
+  .s-label { font-size: 10px; color: #64748b; margin-bottom: 4px; }
+  .s-value { font-size: 18px; font-weight: 700; }
+  .s-sub { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+  .tab-btn { padding: 8px 14px; border-radius: 8px; border: none; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap; background: #1e293b; color: #94a3b8; }
+  .tab-btn.active { background: #3b82f6; color: #fff; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+  .param-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .param label { display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+  input[type=range] { width: 100%; }
+  .rg3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .rg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .rbox { background: #0f172a; border-radius: 8px; padding: 10px; text-align: center; }
+  .rbox .rl { font-size: 10px; color: #64748b; margin-bottom: 4px; }
+  .rbox .rv { font-size: 18px; font-weight: 700; }
+  .chart-wrap { position: relative; height: 220px; }
+  table { width: 100%; font-size: 11px; border-collapse: collapse; margin-top: 10px; }
+  th { padding: 6px 4px; text-align: right; color: #64748b; font-weight: 600; border-bottom: 1px solid #334155; }
+  th:first-child { text-align: left; }
+  td { padding: 5px 4px; text-align: right; border-bottom: 1px solid #1e293b; }
+  td:first-child { text-align: left; }
+  .pb-bg { background: #334155; border-radius: 999px; height: 10px; overflow: hidden; margin-bottom: 16px; }
+  .pb-fill { height: 100%; border-radius: 999px; transition: width 0.4s; }
+  .wf-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #1e293b; }
+  .wf-row:last-child { border-bottom: none; }
+  .dl-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid #1e293b; }
+  .dl-row:last-child { border-bottom: none; }
+  .info-box { background: #0f172a; border-radius: 8px; padding: 10px; margin-bottom: 12px; font-size: 11px; color: #94a3b8; line-height: 1.6; }
+  .dark-box { background: #0f172a; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .footer { margin-top: 16px; font-size: 10px; color: #334155; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="label">🟢[資産] 純資産シミュレーター v2</div>
+  <h1>2026年 純資産目標達成シミュレーション</h1>
+  <div class="sub">基準日: 2026/1/1　現在純資産: 5,488万 → 目標: 7,582万</div>
+</div>
+
+<div class="stats">
+  <div class="stat-card" style="border-top:3px solid #3b82f6;">
+    <div class="s-label">現在純資産</div>
+    <div class="s-value" style="color:#3b82f6;">5,488万</div>
+    <div class="s-sub">2026/1/1</div>
+  </div>
+  <div class="stat-card" style="border-top:3px solid #ef4444;">
+    <div class="s-label">目標純資産</div>
+    <div class="s-value" style="color:#ef4444;">7,582万</div>
+    <div class="s-sub">+2,094万必要</div>
+  </div>
+  <div class="stat-card" id="achieveCard" style="border-top:3px solid #f97316;">
+    <div class="s-label">達成予測</div>
+    <div class="s-value" id="achieveRate" style="color:#f97316;">-</div>
+    <div class="s-sub" id="achieveSub">計算中...</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('zef',this)">🟠 Z.E.F複利</button>
+  <button class="tab-btn" onclick="showTab('dcs',this)">🟢 DCS積立</button>
+  <button class="tab-btn" onclick="showTab('crypto',this)">🟣 暗号資産</button>
+  <button class="tab-btn" onclick="showTab('summary',this)">📊 純資産達成</button>
+</div>
+
+<!-- ZEF -->
+<div id="tab-zef" class="tab-content active">
+  <div class="card">
+    <div class="card-title" style="color:#f97316;">🟠 Z.E.F 実際モデル（スプレッドシート準拠）</div>
+    <div class="info-box">
+      📋 GOLD plus 3軍 ｜ 想定利益率 × 分配率 = <span style="color:#f97316;font-weight:700;" id="eff-rate">19.25%</span> / ラウンド（実効）<br>
+      毎月1ラウンド（2026年4月〜）｜ 月次追加投資あり
+    </div>
+    <div class="param-grid">
+      <div class="param">
+        <label>初期元本 <span id="l-cap" style="color:#f97316;font-weight:700;">100万円</span></label>
+        <input type="range" min="500000" max="5000000" step="500000" value="1000000" id="r-cap" style="accent-color:#f97316;" oninput="calc()">
+      </div>
+      <div class="param">
+        <label>月追加投資 <span id="l-add" style="color:#f97316;font-weight:700;">50万円</span></label>
+        <input type="range" min="0" max="1000000" step="100000" value="500000" id="r-add" style="accent-color:#f97316;" oninput="calc()">
+      </div>
+      <div class="param">
+        <label>追加投資 回数 <span id="l-adm" style="color:#f97316;font-weight:700;">9回</span></label>
+        <input type="range" min="0" max="11" step="1" value="9" id="r-adm" style="accent-color:#f97316;" oninput="calc()">
+      </div>
+      <div class="param">
+        <label>想定利益率 <span id="l-prf" style="color:#f97316;font-weight:700;">55%</span></label>
+        <input type="range" min="5" max="500" step="5" value="55" id="r-prf" style="accent-color:#f97316;" oninput="calc()">
+      </div>
+      <div class="param">
+        <label>分配率(GOLD plus) <span id="l-dst" style="color:#f97316;font-weight:700;">35%</span></label>
+        <input type="range" min="5" max="100" step="5" value="35" id="r-dst" style="accent-color:#f97316;" oninput="calc()">
+      </div>
+      <div class="param">
+        <label>ラウンド数 <span id="l-rnd" style="color:#f97316;font-weight:700;">12回</span></label>
+        <input type="range" min="1" max="12" step="1" value="12" id="r-rnd" style="accent-color:#f97316;" oninput="calc()">
+      </div>
+    </div>
+    <div class="rg3">
+      <div class="rbox"><div class="rl">総投資元本</div><div class="rv" style="color:#64748b;font-size:15px;" id="z-tcap">-</div></div>
+      <div class="rbox"><div class="rl">最終資産</div><div class="rv" style="color:#f97316;font-size:15px;" id="z-fin">-</div></div>
+      <div class="rbox"><div class="rl">純利益（取り分）</div><div class="rv" style="color:#22c55e;font-size:15px;" id="z-prf">-</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div style="font-size:12px;color:#94a3b8;margin-bottom:12px;">月次資産推移</div>
+    <div class="chart-wrap"><canvas id="zefChart"></canvas></div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>月</th><th>追加投資</th><th>元本累計</th><th>分配利益</th><th>資産残高</th></tr></thead>
+        <tbody id="z-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- DCS -->
+<div id="tab-dcs" class="tab-content">
+  <div class="card">
+    <div class="card-title" style="color:#22c55e;">🟢 DCS（海外信託）積立シミュレーション</div>
+    <div class="param-grid">
+      <div class="param">
+        <label>月積立額 <span id="l-dm" style="color:#22c55e;font-weight:700;">15万円</span></label>
+        <input type="range" min="100000" max="300000" step="10000" value="150000" id="dcs-m" style="accent-color:#22c55e;" oninput="calc()">
+      </div>
+      <div class="param">
+        <label>年利回り <span id="l-dr" style="color:#22c55e;font-weight:700;">3.7%</span></label>
+        <input type="range" min="1" max="15" step="0.1" value="3.7" id="dcs-r" style="accent-color:#22c55e;" oninput="calc()">
+      </div>
+    </div>
+    <div class="rg3">
+      <div class="rbox"><div class="rl">現在残高</div><div class="rv" style="color:#64748b;font-size:15px;">789万</div></div>
+      <div class="rbox"><div class="rl">12ヶ月後残高</div><div class="rv" style="color:#22c55e;font-size:15px;" id="d-fin">-</div></div>
+      <div class="rbox"><div class="rl">純増加分</div><div class="rv" style="color:#34d399;font-size:15px;" id="d-gain">-</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div style="font-size:12px;color:#94a3b8;margin-bottom:12px;">月次残高推移</div>
+    <div class="chart-wrap"><canvas id="dcsChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Crypto -->
+<div id="tab-crypto" class="tab-content">
+  <div class="card">
+    <div class="card-title" style="color:#8b5cf6;">🟣 暗号資産 シナリオシミュレーション</div>
+    <div class="param" style="margin-bottom:16px;">
+      <label>年間騰落率 <span id="l-cg" style="color:#8b5cf6;font-weight:700;">+76%</span> <span style="color:#64748b;font-size:10px;">（目標必要値: +76.5%）</span></label>
+      <input type="range" min="-50" max="500" step="5" value="76" id="cr-g" style="accent-color:#8b5cf6;" oninput="calc()">
+    </div>
+    <div class="rg3">
+      <div class="rbox"><div class="rl">現在評価額</div><div class="rv" style="color:#64748b;font-size:15px;">274万</div></div>
+      <div class="rbox"><div class="rl">年末予測</div><div class="rv" style="color:#8b5cf6;font-size:15px;" id="c-fin">-</div></div>
+      <div class="rbox"><div class="rl">増加分</div><div class="rv" style="font-size:15px;" id="c-gain">-</div></div>
+    </div>
+    <div class="dark-box" style="margin-top:16px;">
+      <div style="font-size:11px;color:#64748b;margin-bottom:8px;">内訳（現在）</div>
+      <div class="dl-row"><span style="font-size:11px;">OKM Wallet（ガチホ）</span><div style="text-align:right;"><div style="font-size:12px;font-weight:700;color:#8b5cf6;">99万</div><div style="font-size:10px;color:#64748b;">目標177万</div></div></div>
+      <div class="dl-row"><span style="font-size:11px;">OKM Wallet ZZ（Z2Coin）</span><div style="text-align:right;"><div style="font-size:12px;font-weight:700;color:#8b5cf6;">171万</div><div style="font-size:10px;color:#64748b;">目標257万</div></div></div>
+      <div class="dl-row"><span style="font-size:11px;">STARDUST</span><div style="text-align:right;"><div style="font-size:12px;font-weight:700;color:#8b5cf6;">2万</div><div style="font-size:10px;color:#64748b;">目標50万</div></div></div>
+      <div class="dl-row"><span style="font-size:11px;">MEXC（OKM）</span><div style="text-align:right;"><div style="font-size:12px;font-weight:700;color:#8b5cf6;">1万</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Summary -->
+<div id="tab-summary" class="tab-content">
+  <div class="card">
+    <div class="card-title" style="color:#3b82f6;">📊 純資産達成シミュレーション（統合）</div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+      <span style="font-size:11px;color:#94a3b8;">純資産達成率</span>
+      <span id="sum-rate" style="font-size:14px;font-weight:700;color:#f97316;">-</span>
+    </div>
+    <div class="pb-bg"><div class="pb-fill" id="pb-fill" style="width:0%;"></div></div>
+    <div class="dark-box">
+      <div class="wf-row">
+        <div><div style="font-size:11px;color:#94a3b8;">現在の純資産</div></div>
+        <div style="font-size:16px;font-weight:700;color:#64748b;">5,488万</div>
+      </div>
+      <div class="wf-row">
+        <div><div style="font-size:11px;color:#94a3b8;">＋ Z.E.F取り分利益</div><div style="font-size:10px;color:#f97316;" id="s-zd">-</div></div>
+        <div style="font-size:16px;font-weight:700;color:#f97316;" id="s-za">-</div>
+      </div>
+      <div class="wf-row">
+        <div><div style="font-size:11px;color:#94a3b8;">＋ DCS積立増加</div><div style="font-size:10px;color:#22c55e;" id="s-dd">-</div></div>
+        <div style="font-size:16px;font-weight:700;color:#22c55e;" id="s-da">-</div>
+      </div>
+      <div class="wf-row">
+        <div><div style="font-size:11px;color:#94a3b8;">＋ 暗号資産増加</div><div style="font-size:10px;color:#8b5cf6;" id="s-cd">-</div></div>
+        <div style="font-size:16px;font-weight:700;color:#8b5cf6;" id="s-ca">-</div>
+      </div>
+    </div>
+    <div style="background:#0f172a;border-radius:8px;padding:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div>
+        <div style="font-size:12px;color:#94a3b8;">予測純資産 vs 目標</div>
+        <div style="font-size:10px;margin-top:2px;" id="gap-lbl">-</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:22px;font-weight:700;" id="s-proj">-</div>
+        <div style="font-size:11px;color:#64748b;">目標: 7,582万</div>
+      </div>
+    </div>
+    <div class="dark-box">
+      <div style="font-size:11px;color:#64748b;margin-bottom:8px;">💡 現在のシナリオ設定</div>
+      <div class="dl-row" id="sc-z">-</div>
+      <div class="dl-row" id="sc-d">-</div>
+      <div class="dl-row" id="sc-c">-</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">※ このシミュレーターは参考値です。実際の運用成果を保証するものではありません。</div>
+
+<script>
+const CURRENT_NET    = 54882258;
+const TARGET_NET     = 75824062;
+const DCS_CURRENT    = 7886776;
+const CRYPTO_CURRENT = 2737731;
+
+let zChart = null, dChart = null;
+
+function f(n)  { return `${Math.round(n/10000)}万`; }
+function fs(n) { const v = Math.round(n/10000); return `${v>=0?'+':''}${v}万`; }
+
+function showTab(id, btn) {
+  document.querySelectorAll('.tab-content').forEach(e => e.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(e => e.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function calc() {
+  // --- ZEF inputs ---
+  const capital   = +document.getElementById('r-cap').value;
+  const add       = +document.getElementById('r-add').value;
+  const addMo     = +document.getElementById('r-adm').value;
+  const pRate     = +document.getElementById('r-prf').value / 100;
+  const dRate     = +document.getElementById('r-dst').value / 100;
+  const rounds    = +document.getElementById('r-rnd').value;
+  // --- DCS inputs ---
+  const dcsM      = +document.getElementById('dcs-m').value;
+  const dcsR      = +document.getElementById('dcs-r').value;
+  // --- Crypto inputs ---
+  const cg        = +document.getElementById('cr-g').value;
+
+  // --- Labels ---
+  document.getElementById('l-cap').textContent = `${(capital/10000).toFixed(0)}万円`;
+  document.getElementById('l-add').textContent = `${(add/10000).toFixed(0)}万円`;
+  document.getElementById('l-adm').textContent = `${addMo}回`;
+  document.getElementById('l-prf').textContent = `${(pRate*100).toFixed(0)}%`;
+  document.getElementById('l-dst').textContent = `${(dRate*100).toFixed(0)}%`;
+  document.getElementById('l-rnd').textContent = `${rounds}回`;
+  document.getElementById('l-dm').textContent  = `${(dcsM/10000).toFixed(0)}万円`;
+  document.getElementById('l-dr').textContent  = `${dcsR.toFixed(1)}%`;
+  document.getElementById('l-cg').textContent  = `${cg>=0?'+':''}${cg}%`;
+
+  // --- ZEF計算 ---
+  // 実効レート（みーの1ラウンドあたりの取り分）
+  const effRate = pRate * dRate;
+  document.getElementById('eff-rate').textContent = `${(effRate*100).toFixed(2)}%`;
+
+  const months = ['4月','5月','6月','7月','8月','9月','10月','11月','12月','1月','2月','3月'];
+  let bal = capital, totalCap = capital;
+  const rows = [];
+
+  for (let i = 0; i < rounds; i++) {
+    const addThis = (i >= 1 && i <= addMo) ? add : 0;
+    if (i > 0) { bal += addThis; totalCap += addThis; }
+    const profit = bal * effRate;
+    bal += profit;
+    rows.push({ mo: months[i]||`R${i+1}`, add: addThis, tc: Math.round(totalCap), pr: Math.round(profit), bal: Math.round(bal) });
+  }
+
+  const zFin     = rows.length ? rows[rows.length-1].bal : capital;
+  const zProfit  = zFin - totalCap; // 純利益 = 最終資産 - 総投資額
+
+  document.getElementById('z-tcap').textContent = f(totalCap);
+  document.getElementById('z-fin').textContent  = f(zFin);
+  document.getElementById('z-prf').textContent  = `+${f(zProfit)}`;
+
+  // テーブル
+  const tb = document.getElementById('z-tbody');
+  tb.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="color:#f97316;font-weight:600;">${r.mo}</td><td style="color:#3b82f6;">${r.add>0?'+'+f(r.add):'-'}</td><td>${f(r.tc)}</td><td style="color:#22c55e;">+${f(r.pr)}</td><td style="font-weight:700;">${f(r.bal)}</td>`;
+    tb.appendChild(tr);
+  });
+
+  // チャート
+  if (zChart) zChart.destroy();
+  zChart = new Chart(document.getElementById('zefChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: rows.map(r => r.mo),
+      datasets: [
+        { label:'資産残高（万）', data: rows.map(r=>Math.round(r.bal/10000)), backgroundColor:'#f97316', borderRadius:4 },
+        { label:'元本累計（万）', data: rows.map(r=>Math.round(r.tc/10000)),  backgroundColor:'#1e40af', borderRadius:4 },
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}}, scales:{x:{ticks:{color:'#94a3b8',font:{size:11}},grid:{color:'#334155'}},y:{ticks:{color:'#94a3b8',font:{size:10},callback:v=>v+'万'},grid:{color:'#334155'}}}}
+  });
+
+  // --- DCS計算 ---
+  let dBal = DCS_CURRENT;
+  const mr = dcsR / 100 / 12;
+  const dRows = [];
+  for (let m = 1; m <= 12; m++) {
+    dBal = dBal * (1+mr) + dcsM;
+    dRows.push({ mo:`${m}月`, bal:Math.round(dBal), cum:DCS_CURRENT+dcsM*m });
+  }
+  const dFin  = dRows[11].bal;
+  const dGain = dFin - DCS_CURRENT;
+
+  document.getElementById('d-fin').textContent  = f(dFin);
+  document.getElementById('d-gain').textContent = fs(dGain);
+
+  if (dChart) dChart.destroy();
+  dChart = new Chart(document.getElementById('dcsChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: dRows.map(r=>r.mo),
+      datasets: [
+        { label:'残高（万）', data:dRows.map(r=>Math.round(r.bal/10000)), borderColor:'#22c55e', borderWidth:2, fill:false, pointRadius:3, tension:0.3 },
+        { label:'積立累計（万）', data:dRows.map(r=>Math.round(r.cum/10000)), borderColor:'#334155', borderWidth:1.5, borderDash:[4,4], fill:false, pointRadius:0, tension:0.3 },
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}}, scales:{x:{ticks:{color:'#94a3b8',font:{size:11}},grid:{color:'#334155'}},y:{ticks:{color:'#94a3b8',font:{size:10},callback:v=>v+'万'},grid:{color:'#334155'}}}}
+  });
+
+  // --- 暗号資産計算 ---
+  const cFin  = Math.round(CRYPTO_CURRENT * (1+cg/100));
+  const cGain = cFin - CRYPTO_CURRENT;
+  document.getElementById('c-fin').textContent = f(cFin);
+  const cEl = document.getElementById('c-gain');
+  cEl.textContent = fs(cGain);
+  cEl.style.color = cGain>=0 ? '#34d399' : '#ef4444';
+
+  // --- 純資産達成（統合） ---
+  const proj = CURRENT_NET + zProfit + dGain + cGain;
+  const rate = Math.min(150, (proj / TARGET_NET) * 100);
+  const gap  = TARGET_NET - proj;
+
+  // プログレスバー
+  document.getElementById('sum-rate').textContent = `${rate.toFixed(1)}%`;
+  document.getElementById('sum-rate').style.color = rate>=100 ? '#22c55e' : '#f97316';
+  const pb = document.getElementById('pb-fill');
+  pb.style.width      = `${Math.min(100,rate)}%`;
+  pb.style.background = rate>=100 ? '#22c55e' : 'linear-gradient(90deg,#3b82f6,#f97316)';
+
+  // ウォーターフォール
+  document.getElementById('s-zd').textContent = fs(zProfit);
+  document.getElementById('s-za').textContent = f(CURRENT_NET + zProfit);
+  document.getElementById('s-dd').textContent = fs(dGain);
+  document.getElementById('s-da').textContent = f(CURRENT_NET + zProfit + dGain);
+  document.getElementById('s-cd').textContent = fs(cGain);
+  document.getElementById('s-ca').textContent = f(proj);
+
+  // 予測 vs 目標
+  const pEl = document.getElementById('s-proj');
+  pEl.textContent = f(proj);
+  pEl.style.color = rate>=100 ? '#22c55e' : '#f97316';
+  const gEl = document.getElementById('gap-lbl');
+  gEl.textContent = gap>0 ? `残り ${f(gap)} 不足` : `✅ ${f(Math.abs(gap))} 超過達成`;
+  gEl.style.color = gap>0 ? '#ef4444' : '#22c55e';
+
+  // シナリオ行
+  document.getElementById('sc-z').innerHTML = `<span style="font-size:11px;color:#e2e8f0;">🟠 Z.E.F — ${rounds}回 / 元本${f(capital)} / 実効${(effRate*100).toFixed(2)}%</span><span style="font-size:12px;font-weight:700;color:#22c55e;">${fs(zProfit)}</span>`;
+  document.getElementById('sc-d').innerHTML = `<span style="font-size:11px;color:#e2e8f0;">🟢 DCS — 月${f(dcsM)} × 12ヶ月 / 年利${dcsR.toFixed(1)}%</span><span style="font-size:12px;font-weight:700;color:#22c55e;">${fs(dGain)}</span>`;
+  document.getElementById('sc-c').innerHTML = `<span style="font-size:11px;color:#e2e8f0;">🟣 暗号資産 — ${cg>=0?'+':''}${cg}% 成長</span><span style="font-size:12px;font-weight:700;color:${cGain>=0?'#22c55e':'#ef4444'};">${fs(cGain)}</span>`;
+
+  // ヘッダーカード
+  document.getElementById('achieveRate').textContent = `${rate.toFixed(0)}%`;
+  document.getElementById('achieveRate').style.color = rate>=100 ? '#22c55e' : '#f97316';
+  document.getElementById('achieveSub').textContent  = gap>0 ? `残り${f(gap)}不足` : `✅ ${f(Math.abs(gap))}超過`;
+  document.getElementById('achieveCard').style.borderTop = `3px solid ${rate>=100?'#22c55e':'#f97316'}`;
+}
+
+calc();
+</script>
+</body>
+</html>
